@@ -1,81 +1,81 @@
 # codex-pool-manager
 
-> 自动化 ChatGPT/Codex 账号注册、清理、刷新与池化管理工具
+> Automated ChatGPT/Codex account registration, cleanup, refresh, and pool management tool
 
 ---
 
-## 目录
+## Table of Contents
 
-- [项目定位](#项目定位)
-- [功能列表](#功能列表)
-- [环境要求](#环境要求)
-- [快速开始](#快速开始)
-- [配置文件总览](#配置文件总览)
-- [config.yaml 参数说明](#configyaml-参数说明)
-- [manage.py 命令参考](#managepy-命令参考)
-- [预设一键导入](#预设一键导入)
-- [crontab 参考配置](#crontab-参考配置)
-- [架构说明](#架构说明)
-- [工作流详解](#工作流详解)
-- [故障排查](#故障排查)
-- [安全建议](#安全建议)
+- [Project Positioning](#project-positioning)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Quick Start](#quick-start)
+- [Configuration Files](#configuration-files)
+- [config.yaml Parameters](#configyaml-parameters)
+- [manage.py Command Reference](#managepy-command-reference)
+- [Preset One-Click Import](#preset-one-click-import)
+- [crontab Reference](#crontab-reference)
+- [Architecture](#architecture)
+- [Workflow Details](#workflow-details)
+- [Troubleshooting](#troubleshooting)
+- [Security Recommendations](#security-recommendations)
 - [FAQ](#faq)
-- [更新建议](#更新建议)
+- [Upgrade Suggestions](#upgrade-suggestions)
 
 ---
 
-## 项目定位
+## Project Positioning
 
-`codex-pool-manager` 是一套围绕 ChatGPT/Codex 账号生命周期管理的自动化工具：
+`codex-pool-manager` is an automation tool around the ChatGPT/Codex account lifecycle:
 
-1. 注册：按批次并发注册账号。
-2. 缓冲：先进入蓄水池，避免直接写爆线上号池。
-3. 补池：按阈值从蓄水池补充到 CPA 活跃池。
-4. 维护：自动刷新 token、清理 401 死号。
-5. 额度治理：额度耗尽临时禁用，恢复后自动启用。
-6. 运维集成：提供 crontab 模板与预设一键导入模式。
+1. Registration: batch concurrent registration.
+2. Buffering: first enter a reservoir to avoid directly overloading the live pool.
+3. Pool fill: replenish the CPA active pool from the reservoir based on thresholds.
+4. Maintenance: auto-refresh tokens and remove 401-dead accounts.
+5. Quota governance: temporarily disable accounts when quota is exhausted and re-enable after recovery.
+6. Ops integration: provides crontab templates and preset one-click import.
 
-适用对象：
+Target users:
 
-- 个人开发者（本地长期维护账号池）
-- 小团队（需要固定质量的可用账号集）
-- 代运维同学（需要自动巡检 + 可回滚流程）
-
----
-
-## 功能列表
-
-- 批量注册 ChatGPT 账号（支持多域名轮换、并发控制）
-- 蓄水池 + CPA 号池双层架构（蓄水池缓冲，CPA 保持活跃号）
-- Token 自动刷新（临近过期提前续期）
-- 死号自动清理（401 检测 + 删除）
-- 额度监控（5 小时窗口耗尽临时禁用，恢复后自动启用）
-- Cloudflare Email Routing 一键配置
-- 预设一键导入（资产注入 + 限速 + 种子账号）
-- mihomo 代理一键安装与订阅配置
-- CLIProxyAPI 一键安装
+- Individual developers (local long-term pool maintenance)
+- Small teams (need a stable, high-quality account set)
+- Ops maintainers (need automated inspection + rollbackable flows)
 
 ---
 
-## 环境要求
+## Features
 
-| 依赖 | 版本 | 说明 |
+- Bulk ChatGPT account registration (multi-domain rotation, concurrency control)
+- Dual-layer pool architecture: reservoir + CPA pool (reservoir buffers, CPA stays active)
+- Automatic token refresh (renew before expiry)
+- Dead-account cleanup (401 detection + deletion)
+- Quota monitoring (5-hour window exhaustion temporary disable, auto re-enable after recovery)
+- One-click Cloudflare Email Routing setup
+- Preset one-click import (asset injection + rate limiting + seed accounts)
+- One-click mihomo proxy install + subscription setup
+- One-click CLIProxyAPI install
+
+---
+
+## Requirements
+
+| Dependency | Version | Notes |
 |------|------|------|
-| Linux / WSL2 | - | Windows 用户需安装 WSL2：https://learn.microsoft.com/zh-cn/windows/wsl/install |
-| Python | 3.11+ | `python3 --version` 验证 |
-| mihomo | 最新版 | 代理管理，`setup-proxy` 自动安装 |
-| CLIProxyAPI | 最新版 | 号池终端，`install-cpa` 自动安装 |
-| Capsolver 账号 | - | https://capsolver.com，注册获取 API Key |
-| Cloudflare 账号 + 自有域名 | - | 用于自定义邮箱接收验证码（可选，但强烈推荐） |
+| Linux / WSL2 | - | Windows users must install WSL2: https://learn.microsoft.com/zh-cn/windows/wsl/install |
+| Python | 3.11+ | Verify with `python3 --version` |
+| mihomo | latest | Proxy management, auto-installed by `setup-proxy` |
+| CLIProxyAPI | latest | Pool terminal, auto-installed by `install-cpa` |
+| Capsolver account | - | https://capsolver.com, register to get API Key |
+| Cloudflare account + own domain | - | For custom email routing (optional but strongly recommended) |
 
-### 推荐机器配置
+### Recommended Machine Specs
 
-- CPU：2 核以上
-- 内存：4GB 以上
-- 磁盘：2GB 可用空间
-- 网络：稳定代理链路
+- CPU: 2 cores or more
+- Memory: 4GB or more
+- Disk: 2GB free space
+- Network: stable proxy link
 
-### 必备命令
+### Required Commands
 
 ```bash
 python3 --version
@@ -86,9 +86,9 @@ curl --version
 
 ---
 
-## 快速开始
+## Quick Start
 
-### 第一步：克隆项目
+### Step 1: Clone the project
 
 ```bash
 git clone https://github.com/Runa798/codex-pool-manager.git
@@ -96,37 +96,37 @@ cd codex-pool-manager
 pip install -r requirements.txt
 ```
 
-### 第二步：安装依赖服务
+### Step 2: Install dependent services
 
 ```bash
-# 安装 CPA（账号池终端）
+# Install CPA (pool terminal)
 python3 manage.py install-cpa
 
-# 安装并配置代理（mihomo）
+# Install and configure proxy (mihomo)
 python3 manage.py setup-proxy
 ```
 
-### 第三步：配置 config.yaml
+### Step 3: Configure config.yaml
 
 ```bash
 cp config.defaults.yaml config.yaml
-# 编辑 config.yaml，填写所有必填项
+# Edit config.yaml and fill in all required fields
 nano config.yaml
 ```
 
-### 第四步：配置邮件路由（可选但推荐）
+### Step 4: Configure email routing (optional but recommended)
 
 ```bash
-# 自动为 config.yaml 中的所有域名配置 CF Email Routing
+# Configure CF Email Routing for all domains in config.yaml
 python3 manage.py setup-cf
 ```
 
-### 第五步：部署 Cloudflare Worker（邮件 OTP 接收）
+### Step 5: Deploy Cloudflare Worker (email OTP receiver)
 
-参考 `worker/email-worker.js`，在 Cloudflare Workers 中创建新 Worker 并粘贴代码。  
-需要绑定 KV Namespace（名称：`CODEX_OTP`）。
+Refer to `worker/email-worker.js`, create a new Worker in Cloudflare Workers and paste the code.
+Bind a KV Namespace named `CODEX_OTP`.
 
-### 第六步：基础健康检查
+### Step 6: Basic health checks
 
 ```bash
 python3 manage.py --help
@@ -135,201 +135,201 @@ python3 manage.py status
 
 ---
 
-## 配置文件总览
+## Configuration Files
 
-项目中常见配置文件：
+Common config files in this project:
 
-- `config.defaults.yaml`：默认模板，不建议直接改。
-- `config.yaml`：主配置文件，实际运行读取此文件。
-- `preset/preset-profile.example.yaml`：预设模式样例，不含真实密钥。
-- `crontab.example`：定时任务参考模板。
+- `config.defaults.yaml`: default template, do not edit directly.
+- `config.yaml`: main config file, used at runtime.
+- `preset/preset-profile.example.yaml`: preset example without real secrets.
+- `crontab.example`: reference crontab template.
 
-配置原则：
+Configuration principles:
 
-1. 模板文件可提交；真实密钥文件不要提交。
-2. 所有敏感值都使用占位符管理。
-3. 每次改配置后先跑 `status` 再执行批量任务。
+1. Template files can be committed; real secret files must not be.
+2. All sensitive values should use placeholders.
+3. After changing config, run `status` before batch tasks.
 
 ---
 
-## config.yaml 参数说明
+## config.yaml Parameters
 
-下面按模块解释 `config.yaml` 关键字段。
+Below are the key fields by module.
 
 ### 1) `mail`
 
-- `provider`: 邮件来源，支持 `cf_worker` 或 `duckmail`。
-- `cf_worker_url`: Cloudflare Worker 地址，用于收取 OTP。
-- `domains`: 域名列表，用于注册邮箱轮换。
+- `provider`: email source, supports `cf_worker` or `duckmail`.
+- `cf_worker_url`: Cloudflare Worker URL for OTP fetching.
+- `domains`: list of domains for registration rotation.
 
-建议：
+Suggestions:
 
-- 生产优先使用 `cf_worker`。
-- `domains` 至少配置 2~3 个，降低单域风控。
+- Use `cf_worker` in production.
+- Configure at least 2-3 domains to reduce single-domain risk.
 
 ### 2) `capsolver`
 
-- `api_key`: 验证码服务 API Key。
+- `api_key`: Captcha service API key.
 
-说明：
+Notes:
 
-- 这是核心必填项，`status` 会校验。
+- Required core field, validated by `status`.
 
 ### 3) `proxy`
 
-- `http`: 本地代理地址，例如 `http://127.0.0.1:7894`。
-- `subscription_url`: 代理订阅链接，`setup-proxy` 会读取此值。
+- `http`: local proxy address, e.g. `http://127.0.0.1:7894`.
+- `subscription_url`: proxy subscription URL, read by `setup-proxy`.
 
-建议：
+Suggestions:
 
-- 如果你使用机场订阅，务必填写 `subscription_url`。
-- 若为固定节点，也可只保留 `http`。
+- If you use a subscription, fill `subscription_url`.
+- If using static nodes, only `http` is needed.
 
 ### 4) `cpa`
 
-- `url`: CPA API 地址。
-- `api_key`: CPA 管理密钥。
-- `auths_dir`: CPA 本地 auth 文件目录。
+- `url`: CPA API URL.
+- `api_key`: CPA management key.
+- `auths_dir`: CPA local auth file directory.
 
-说明：
+Notes:
 
-- `cpa.api_key` 为空时，`status` 会阻止执行并友好提示。
+- If `cpa.api_key` is empty, `status` will block execution with a hint.
 
 ### 5) `cloudflare`
 
-- `email`: Cloudflare 登录邮箱。
-- `api_key`: Global API Key。
-- `account_id`: 账户 ID。
+- `email`: Cloudflare login email.
+- `api_key`: Global API Key.
+- `account_id`: Account ID.
 
-用途：
+Usage:
 
-- 自动化创建 Email Routing 记录。
+- Automated creation of Email Routing records.
 
 ### 6) `register`
 
-- `workers`: 并发线程数。
-- `batch_size`: 每批注册目标数。
-- `daily_limit_per_domain`: 每域名每日上限。
+- `workers`: concurrency.
+- `batch_size`: target accounts per batch.
+- `daily_limit_per_domain`: per-domain daily cap.
 
-建议值：
+Suggested values:
 
 - `workers=2~4`
 - `batch_size=50~200`
 
 ### 7) `pool`
 
-- `max`: 号池上限。
-- `min`: 号池补充阈值。
-- `reservoir_min`: 蓄水池最低水位（低于触发注册）。
+- `max`: pool max size.
+- `min`: pool refill threshold.
+- `reservoir_min`: reservoir minimum level (registration triggers below this).
 
-调参建议：
+Tuning tips:
 
-- 高峰期提高 `min`。
-- 低资源机器降低 `max`。
+- Increase `min` during peak hours.
+- Reduce `max` on low-resource machines.
 
 ---
 
-## manage.py 命令参考
+## manage.py Command Reference
 
 ```bash
-python manage.py status           # 查看号池/蓄水池状态
-python manage.py register         # 启动注册（按配置注册一批）
-python manage.py register --domain yourdomain.win  # 指定域名
-python manage.py fill-pool        # 从蓄水池补充到号池
-python manage.py clean            # 清理 401 死号
-python manage.py check-quota      # 检查额度耗尽账号并临时禁用
-python manage.py restore-quota    # 恢复额度已刷新的账号
-python manage.py refresh          # 刷新即将过期的 token
-python manage.py setup-cf         # 自动配置 CF Email Routing
-python manage.py install-cpa      # 安装 CPA 二进制
-python manage.py setup-proxy      # 安装并配置 mihomo 代理
-python manage.py preset-setup --profile preset-profile.yaml  # 预设一键导入
+python manage.py status           # View pool/reservoir status
+python manage.py register         # Start registration (one batch)
+python manage.py register --domain yourdomain.win  # Specify domain
+python manage.py fill-pool        # Fill pool from reservoir
+python manage.py clean            # Clean 401-dead accounts
+python manage.py check-quota      # Check quota-exhausted accounts and temporarily disable
+python manage.py restore-quota    # Re-enable accounts whose quota recovered
+python manage.py refresh          # Refresh soon-to-expire tokens
+python manage.py setup-cf         # Configure CF Email Routing
+python manage.py install-cpa      # Install CPA binary
+python manage.py setup-proxy      # Install and configure mihomo
+python manage.py preset-setup --profile preset-profile.yaml  # Preset import
 ```
 
-### status 的友好提示逻辑
+### Status friendly-warning logic
 
-当下列任意字段为空时，会提示配置未完成，不再输出误导性的全 0 状态：
+When any of these fields is empty, it reports config as incomplete to avoid misleading all-zero status:
 
 - `cpa.api_key`
 - `capsolver.api_key`
 
-提示信息：
+Message:
 
 ```text
-⚠️  config.yaml 未配置，请先填写必填项后再运行。
-    参考: config.yaml 中的注释说明
+⚠️  config.yaml is not configured. Fill required fields and try again.
+    See: comments in config.yaml
 ```
 
 ---
 
-## 预设一键导入
+## Preset One-Click Import
 
-维护者可准备一个 profile 发给朋友，用户在自己机器上执行：
+Maintainers can prepare a profile and share it. The user runs:
 
 ```bash
 python3 manage.py preset-setup --profile preset-profile.yaml
 ```
 
-导入后自动：
+After import, it automatically:
 
-- 注入 CF/代理/Capsolver 等资产
-- 强制限速（每域名每日 ≤ 50 个）
-- 导入初始 200 个种子账号到 CPA
+- Injects CF/proxy/Capsolver assets
+- Enforces rate limits (<= 50 per domain per day)
+- Imports initial 200 seed accounts into CPA
 
-### profile 设计原则
+### Profile design principles
 
-1. 可复用：维护者只改资产字段。
-2. 可控：限制字段由系统强制写入。
-3. 可审计：导入流程输出摘要。
-
----
-
-## crontab 参考配置
-
-项目根目录提供 `crontab.example`，可直接复制后按路径修改。
-
-核心任务包含：
-
-- `restore-quota`：每 30 分钟恢复额度已刷新的号
-- `check-quota`：每 3 小时检查并临时禁用耗尽号
-- `clean`：每日清理 401 死号
-- `refresh` + `fill-pool`：每日维护 token 与号池
-- `register --auto`：按蓄水池水位自动补充
+1. Reusable: maintainers only update asset fields.
+2. Controlled: limit fields are enforced by the system.
+3. Auditable: import prints a summary.
 
 ---
 
-## 架构说明
+## crontab Reference
+
+`crontab.example` is provided in the project root. Copy and edit paths as needed.
+
+Core tasks include:
+
+- `restore-quota`: every 30 minutes, restore recovered accounts
+- `check-quota`: every 3 hours, disable newly exhausted accounts
+- `clean`: daily, remove 401-dead accounts
+- `refresh` + `fill-pool`: daily, refresh tokens and keep pool active
+- `register --auto`: auto register based on reservoir level
+
+---
+
+## Architecture
 
 ```text
-注册机 (register/)
-    ↓ 注册成功
-CPA (号池终端) ← fill-pool ← 蓄水池 (reservoir.db)
-    ↓ token 失效
+Registerer (register/)
+    ↓ registration success
+CPA (pool terminal) ← fill-pool ← Reservoir (reservoir.db)
+    ↓ token invalid
 clean / check-quota / restore-quota
 ```
 
-### 双层池化的意义
+### Why dual-layer pooling matters
 
-- 蓄水池负责缓冲，避免突发写入影响 CPA 稳定性。
-- CPA 号池保持活跃工作集，优先保证可用账号质量。
-- 清理与刷新任务负责“提纯”池内账号。
+- The reservoir buffers writes, avoiding sudden spikes impacting CPA stability.
+- The CPA pool keeps an active working set to prioritize usable accounts.
+- Cleanup and refresh tasks "purify" the pool accounts.
 
 ---
 
-## Storm Guard（CPA 写风暴防护）
+## Storm Guard (CPA write-storm protection)
 
-CPA 在 WSL2 下依赖 inotify 监听 auth 文件变化。若 auth-dir 位于 DrvFS（`/mnt/d/` 等 Windows 挂载路径），inotify 会产生大量冗余事件，导致 auth WRITE 风暴，CPA 尾延迟显著升高（p99 可达 54s+）。
+CPA relies on inotify under WSL2 to watch auth file changes. If auth-dir sits on DrvFS (`/mnt/d/` etc.), inotify can generate large redundant events, causing auth WRITE storms and high tail latency (p99 can reach 54s+).
 
-**解决方案：**
-1. `config.yaml` 中 `cpa.auths_dir` 设为 WSL 本地路径（`~/cliproxyapi_runtime/auths`，默认值已设好）
-2. 部署 storm guard 作为兜底防护：
+**Solution:**
+1. Set `cpa.auths_dir` in `config.yaml` to a WSL-local path (`~/cliproxyapi_runtime/auths`, default already set)
+2. Deploy storm guard as a fallback:
 
 ```bash
-# 复制并填写 env 文件
+# Copy and fill the env file
 cp scripts/cpa_storm_guard.env.example scripts/cpa_storm_guard.env
 nano scripts/cpa_storm_guard.env
 
-# 安装为 systemd 用户服务
+# Install as a systemd user service
 mkdir -p ~/.config/systemd/user/
 cat > ~/.config/systemd/user/cpa-storm-guard.service << 'EOF'
 [Unit]
@@ -351,127 +351,127 @@ systemctl --user daemon-reload
 systemctl --user enable --now cpa-storm-guard
 ```
 
-## 单主机限制
+## Single-host limit
 
-CLIProxyAPI 在单主机只支持运行一个实例。多节点扩容需要部署多台机器，每台各跑一个 CPA 实例。
+CLIProxyAPI supports only one instance per host. Scale-out requires multiple machines, each running one CPA instance.
 
-## 工作流详解
+## Workflow Details
 
-### 注册阶段
+### Registration stage
 
-1. 读取配置与代理。
-2. 按域名和并发执行注册。
-3. 写入临时结果与注册输出。
+1. Load config and proxy.
+2. Execute registration by domain and concurrency.
+3. Write temporary results and registration output.
 
-### 入池阶段
+### Pooling stage
 
-1. 注册成功账号进入蓄水池。
-2. `fill-pool` 按阈值转移到 CPA。
-3. CPA 对外提供稳定账号集。
+1. Successfully registered accounts enter the reservoir.
+2. `fill-pool` moves accounts to CPA based on thresholds.
+3. CPA provides a stable account set to downstream users.
 
-### 巡检阶段
+### Inspection stage
 
-1. `clean` 检测 401 并清理。
-2. `check-quota` 标记额度耗尽账号并禁用。
-3. `restore-quota` 在额度恢复后重新启用。
-4. `refresh` 续签临期 token。
+1. `clean` detects and removes 401s.
+2. `check-quota` marks quota-exhausted accounts and disables them.
+3. `restore-quota` re-enables accounts after quota recovery.
+4. `refresh` renews soon-to-expire tokens.
 
 ---
 
-## 故障排查
+## Troubleshooting
 
-### 问题 1：`status` 直接提示配置未完成
+### Issue 1: `status` says config incomplete
 
-原因：
+Cause:
 
-- `cpa.api_key` 或 `capsolver.api_key` 为空。
+- `cpa.api_key` or `capsolver.api_key` is empty.
 
-处理：
+Fix:
 
 ```bash
 nano config.yaml
-# 填写 cpa.api_key / capsolver.api_key
+# fill cpa.api_key / capsolver.api_key
 python3 manage.py status
 ```
 
-### 问题 2：`setup-proxy` 后无法连通
+### Issue 2: `setup-proxy` cannot connect
 
-检查：
+Check:
 
-1. `proxy.http` 是否与本地端口一致。
-2. `subscription_url` 是否可访问。
-3. 系统防火墙是否阻断。
+1. `proxy.http` matches the local port.
+2. `subscription_url` is reachable.
+3. System firewall is not blocking it.
 
-### 问题 3：`check-quota` 无结果
+### Issue 3: `check-quota` returns nothing
 
-可能原因：
+Possible causes:
 
-- 当前无可用 codex provider 账号。
-- CPA 返回非 200 状态。
-- auth 文件路径不可读。
+- No available codex provider accounts.
+- CPA returns non-200 status.
+- Auth file path is unreadable.
 
 ---
 
-## 安全建议
+## Security Recommendations
 
-1. 不要把真实 `config.yaml` 提交到仓库。
-2. 不要在日志中打印完整 token。
-3. 使用最小权限的 Cloudflare API Key。
-4. 周期性轮换 Capsolver 与 CPA 密钥。
-5. 将 `preset/*.yaml` 保持在忽略列表内。
+1. Do not commit a real `config.yaml` to the repo.
+2. Do not log full tokens.
+3. Use the minimum-privilege Cloudflare API key.
+4. Rotate Capsolver and CPA keys periodically.
+5. Keep `preset/*.yaml` in ignore lists.
 
 ---
 
 ## FAQ
 
-### Q1：可以只用 duckmail 吗？
+### Q1: Can I use only duckmail?
 
-可以，但成功率与稳定性通常弱于自有域名 + Worker。
+Yes, but success rate and stability are usually weaker than your own domain + Worker.
 
-### Q2：为什么要有蓄水池，不直接写 CPA？
+### Q2: Why use a reservoir instead of writing directly to CPA?
 
-为了把注册波动与线上使用隔离，降低运行风险。
+To isolate registration volatility from online usage and reduce runtime risk.
 
-### Q3：check-quota 会不会误伤？
+### Q3: Can check-quota false-positive?
 
-脚本依据额度响应判断，并给账号打 `quota_disabled` 标记，后续可自动恢复。
+The script judges by quota responses and marks accounts as `quota_disabled`. It can be auto-recovered later.
 
-### Q4：朋友模式能否改并发和限额？
+### Q4: Can I change concurrency and limits in friend mode?
 
-默认不建议。朋友模式的限制是为了安全和长期稳定。
+Not recommended. Friend mode limits are for safety and long-term stability.
 
-### Q5：如何快速回滚配置？
+### Q5: How do I rollback config quickly?
 
-保留一份 `config.yaml.bak`，验证失败时立即恢复。
-
----
-
-## 更新建议
-
-如果你准备继续演进项目，建议按以下顺序进行：
-
-1. 增加结构化日志（JSON）方便 ELK/ClickHouse 接入。
-2. 补充单元测试（配置校验、命令分发、quota 判定）。
-3. 增加 Prometheus 指标导出。
-4. 提供 `docker-compose` 一键部署模板。
-5. 增加 Web 控制台查看池状态。
+Keep a `config.yaml.bak` and restore immediately if validation fails.
 
 ---
 
-## 免责声明
+## Upgrade Suggestions
 
-本项目仅用于自动化运维与学习研究，请在合法合规前提下使用。  
-任何账号、域名、代理、第三方服务的使用责任由使用者自行承担。
+If you plan to continue evolving the project, consider this order:
+
+1. Add structured logs (JSON) for ELK/ClickHouse ingestion.
+2. Add unit tests (config validation, command dispatch, quota decisions).
+3. Add Prometheus metrics export.
+4. Provide a `docker-compose` one-click deployment template.
+5. Add a web console to view pool status.
 
 ---
 
-## 致谢
+## Disclaimer
 
-感谢所有贡献者和使用者的反馈。欢迎提交 Issue 和 PR 共同完善。
+This project is for automated ops and research only. Use it legally and compliantly.
+Any responsibility for accounts, domains, proxies, and third-party services lies with the user.
 
 ---
 
-## 附录 A：最小可用配置示例
+## Acknowledgements
+
+Thanks to all contributors and users for their feedback. Issues and PRs are welcome.
+
+---
+
+## Appendix A: Minimal Working Config Example
 
 ```yaml
 mail:
@@ -505,7 +505,7 @@ pool:
 
 ---
 
-## 附录 B：命令速查
+## Appendix B: Command Quick Reference
 
 ```bash
 python3 manage.py status
@@ -519,26 +519,26 @@ python3 manage.py refresh
 
 ---
 
-## 附录 C：推荐定时顺序
+## Appendix C: Recommended Schedule Order
 
-1. 先 `restore-quota`，释放可恢复账号。
-2. 再 `check-quota`，回收新增耗尽账号。
-3. 每天跑 `clean`，清理 401 死号。
-4. 每天跑 `refresh` + `fill-pool`，保持池活性。
-5. 水位低时再触发 `register --auto`。
+1. Run `restore-quota` first to release recoverable accounts.
+2. Then `check-quota` to reclaim newly exhausted accounts.
+3. Run `clean` daily to remove 401-dead accounts.
+4. Run `refresh` + `fill-pool` daily to keep the pool active.
+5. Trigger `register --auto` only when the reservoir is low.
 
 ---
 
 ## License
 
-如仓库根目录存在 `LICENSE` 文件，以该文件为准。
+If a `LICENSE` file exists in the repo root, it takes precedence.
 
-## Credits / 致谢
+## Credits / Acknowledgements
 
-本项目为二次开发，基于以下开源项目整合而成：
+This project is a secondary development, integrated from the following open source projects:
 
-- **注册机核心** (`register/chatgpt_register.py`)：来自 LINUX DO 社区 kun775 发布的 ChatGPT 批量注册工具，感谢原作者的出色工作
-- **账号清理工具** (`cleaner/clean_codex.py`)：参考 [HsMirage/CliproxyAccountCleaner](https://github.com/HsMirage/CliproxyAccountCleaner) 的设计思路
-- **CPA 账号池终端**：[router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)
+- **Registration core** (`register/chatgpt_register.py`): from LINUX DO community member kun775's ChatGPT bulk registration tool, thanks for the great work.
+- **Account cleanup tool** (`cleaner/clean_codex.py`): inspired by [HsMirage/CliproxyAccountCleaner](https://github.com/HsMirage/CliproxyAccountCleaner)
+- **CPA account pool terminal**: [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)
 
-如有侵权请联系删除。本项目仅供学习研究使用。
+If there is any infringement, please contact for removal. This project is for learning and research only.

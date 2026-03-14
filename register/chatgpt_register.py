@@ -1,7 +1,7 @@
 """
-ChatGPT 批量自动注册工具 (并发版) - DuckMail 临时邮箱版
-依赖: pip install curl_cffi
-功能: 使用 DuckMail 临时邮箱，并发自动注册 ChatGPT 账号，自动获取 OTP 验证码
+ChatGPT bulk auto-registration tool (concurrent) - DuckMail temp mail edition
+Dependency: pip install curl_cffi
+Purpose: use DuckMail temp mail to register ChatGPT accounts concurrently and fetch OTP codes
 """
 
 import os
@@ -22,17 +22,17 @@ from urllib.parse import urlparse, parse_qs, urlencode
 
 from curl_cffi import requests as curl_requests
 
-# ================= 加载配置 =================
+# ================= Load Config =================
 def _load_config():
-    """从 config.json 加载配置，环境变量优先级更高"""
+    """Load config from config.json, environment variables take precedence."""
     config = {
         "total_accounts": 3,
         "mail_provider": "duckmail",          # duckmail | tempmail
         "duckmail_api_base": "https://api.duckmail.sbs",
         "duckmail_bearer": "",
         "tempmail_api_base": "https://temp-mail.com",
-        "tempmail_admin_auth": "",             # temp-mail 的 admin 密码
-        "tempmail_domain": "domain.com",         # 创建邮箱时使用的域名
+        "tempmail_admin_auth": "",             # temp-mail admin password
+        "tempmail_domain": "domain.com",         # domain used when creating email
         "proxy": "",
         "output_file": "registered_accounts.txt",
         "enable_oauth": True,
@@ -52,9 +52,9 @@ def _load_config():
                 file_config = json.load(f)
                 config.update(file_config)
         except Exception as e:
-            print(f"⚠️ 加载 config.json 失败: {e}")
+            print(f"⚠️ Failed to load config.json: {e}")
 
-    # 环境变量优先级更高
+    # Environment variables take precedence
     config["mail_provider"] = os.environ.get("MAIL_PROVIDER", config["mail_provider"])
     config["duckmail_api_base"] = os.environ.get("DUCKMAIL_API_BASE", config["duckmail_api_base"])
     config["duckmail_bearer"] = os.environ.get("DUCKMAIL_BEARER", config["duckmail_bearer"])
@@ -104,20 +104,20 @@ TOKEN_JSON_DIR = _CONFIG["token_json_dir"]
 
 if MAIL_PROVIDER == "tempmail":
     if not TEMPMAIL_ADMIN_AUTH:
-        print("⚠️ 警告: 未设置 TEMPMAIL_ADMIN_AUTH，请在 config.json 中设置或设置环境变量")
-        print("   文件: config.json -> tempmail_admin_auth")
-        print("   环境变量: export TEMPMAIL_ADMIN_AUTH='your_admin_password'")
+        print("⚠️ Warning: TEMPMAIL_ADMIN_AUTH not set. Set it in config.json or environment variables.")
+        print("   File: config.json -> tempmail_admin_auth")
+        print("   Env: export TEMPMAIL_ADMIN_AUTH='your_admin_password'")
 elif not DUCKMAIL_BEARER:
-    print("⚠️ 警告: 未设置 DUCKMAIL_BEARER，请在 config.json 中设置或设置环境变量")
-    print("   文件: config.json -> duckmail_bearer")
-    print("   环境变量: export DUCKMAIL_BEARER='your_api_key_here'")
+    print("⚠️ Warning: DUCKMAIL_BEARER not set. Set it in config.json or environment variables.")
+    print("   File: config.json -> duckmail_bearer")
+    print("   Env: export DUCKMAIL_BEARER='your_api_key_here'")
 
-# 全局线程锁
+# Global thread locks
 _print_lock = threading.Lock()
 _file_lock = threading.Lock()
 
 
-# Chrome 指纹配置: impersonate 与 sec-ch-ua 必须匹配真实浏览器
+# Chrome fingerprint config: impersonate and sec-ch-ua must match a real browser
 _CHROME_PROFILES = [
     {
         "major": 131, "impersonate": "chrome131",
@@ -175,7 +175,7 @@ def _generate_pkce():
 
 
 class SentinelTokenGenerator:
-    """纯 Python 版本 sentinel token 生成器（PoW）"""
+    """Pure Python sentinel token generator (PoW)."""
 
     MAX_ATTEMPTS = 500000
     ERROR_PREFIX = "wQ8Lk5FbGpA2NcR9dShT6gYjU7VxZ4D"
@@ -446,10 +446,10 @@ def _generate_password(length=14):
     return "".join(pwd)
 
 
-# ================= DuckMail 邮箱函数 =================
+# ================= DuckMail Email Functions =================
 
 def _create_duckmail_session():
-    """创建带重试的 DuckMail 请求会话"""
+    """Create a DuckMail session with retries."""
     session = curl_requests.Session()
     session.headers.update({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
@@ -460,11 +460,11 @@ def _create_duckmail_session():
 
 
 def create_temp_email():
-    """创建 DuckMail 临时邮箱，返回 (email, password, mail_token)"""
+    """Create a DuckMail temp email, return (email, password, mail_token)."""
     if not DUCKMAIL_BEARER:
-        raise Exception("DUCKMAIL_BEARER 未设置，无法创建临时邮箱")
+        raise Exception("DUCKMAIL_BEARER not set, cannot create temp email")
 
-    # 生成随机邮箱前缀 8-13 位
+    # Generate a random email prefix (8-13 chars)
     chars = string.ascii_lowercase + string.digits
     length = random.randint(8, 13)
     email_local = "".join(random.choice(chars) for _ in range(length))
@@ -476,7 +476,7 @@ def create_temp_email():
     session = _create_duckmail_session()
 
     try:
-        # 1. 创建账号
+        # 1. Create account
         payload = {"address": email, "password": password}
         res = session.post(
             f"{api_base}/accounts",
@@ -487,9 +487,9 @@ def create_temp_email():
         )
 
         if res.status_code not in [200, 201]:
-            raise Exception(f"创建邮箱失败: {res.status_code} - {res.text[:200]}")
+            raise Exception(f"Failed to create mailbox: {res.status_code} - {res.text[:200]}")
 
-        # 2. 获取 Token（用于读取邮件）
+        # 2. Fetch token (for reading emails)
         time.sleep(0.5)
         token_payload = {"address": email, "password": password}
         token_res = session.post(
@@ -505,14 +505,14 @@ def create_temp_email():
             if mail_token:
                 return email, password, mail_token
 
-        raise Exception(f"获取邮件 Token 失败: {token_res.status_code}")
+        raise Exception(f"Failed to fetch mail token: {token_res.status_code}")
 
     except Exception as e:
-        raise Exception(f"DuckMail 创建邮箱失败: {e}")
+        raise Exception(f"DuckMail mailbox creation failed: {e}")
 
 
 def _fetch_emails_duckmail(mail_token: str):
-    """从 DuckMail 获取邮件列表"""
+    """Fetch email list from DuckMail."""
     try:
         api_base = DUCKMAIL_API_BASE.rstrip("/")
         headers = {"Authorization": f"Bearer {mail_token}"}
@@ -527,7 +527,7 @@ def _fetch_emails_duckmail(mail_token: str):
 
         if res.status_code == 200:
             data = res.json()
-            # DuckMail API 返回格式可能是 hydra:member 或 member
+            # DuckMail API may return hydra:member or member
             messages = data.get("hydra:member") or data.get("member") or data.get("data") or []
             return messages
         return []
@@ -536,13 +536,13 @@ def _fetch_emails_duckmail(mail_token: str):
 
 
 def _fetch_email_detail_duckmail(mail_token: str, msg_id: str):
-    """获取 DuckMail 单封邮件详情"""
+    """Fetch a single DuckMail email detail."""
     try:
         api_base = DUCKMAIL_API_BASE.rstrip("/")
         headers = {"Authorization": f"Bearer {mail_token}"}
         session = _create_duckmail_session()
 
-        # 处理 msg_id 格式
+        # Handle msg_id format
         if isinstance(msg_id, str) and msg_id.startswith("/messages/"):
             msg_id = msg_id.split("/")[-1]
 
@@ -561,16 +561,16 @@ def _fetch_email_detail_duckmail(mail_token: str, msg_id: str):
 
 
 def _extract_verification_code(email_content: str):
-    """从邮件内容提取 6 位验证码"""
+    """Extract 6-digit verification code from email content."""
     if not email_content:
         return None
 
     patterns = [
-        r"Your ChatGPT code is\s+(\d{6})",   # temp-mail raw 邮件 Subject/正文
+        r"Your ChatGPT code is\s+(\d{6})",   # temp-mail raw Subject/body
         r"Verification code:?\s*(\d{6})",
         r"code is\s+(\d{6})",
-        r"代码为[:：]?\s*(\d{6})",
-        r"验证码[:：]?\s*(\d{6})",
+        r"Code[:：]?\s*(\d{6})",
+        r"Verification code[:：]?\s*(\d{6})",
         r">\s*(\d{6})\s*<",
         r"(?<![#&])\b(\d{6})\b",
     ]
@@ -578,27 +578,27 @@ def _extract_verification_code(email_content: str):
     for pattern in patterns:
         matches = re.findall(pattern, email_content, re.IGNORECASE)
         for code in matches:
-            if code == "177010":  # 已知误判
+            if code == "177010":  # Known false positive
                 continue
             return code
     return None
 
 
 def wait_for_verification_email(mail_token: str, timeout: int = 120):
-    """等待并提取 OpenAI 验证码"""
+    """Wait and extract OpenAI OTP."""
     start_time = time.time()
 
     while time.time() - start_time < timeout:
         messages = _fetch_emails_duckmail(mail_token)
         if messages and len(messages) > 0:
-            # 获取最新邮件详情
+            # Fetch latest email details
             first_msg = messages[0]
             msg_id = first_msg.get("id") or first_msg.get("@id")
 
             if msg_id:
                 detail = _fetch_email_detail_duckmail(mail_token, msg_id)
                 if detail:
-                    # DuckMail 的邮件内容在 text 或 html 字段
+                    # DuckMail content is in text or html
                     content = detail.get("text") or detail.get("html") or ""
                     code = _extract_verification_code(content)
                     if code:
@@ -637,7 +637,7 @@ class ChatGPTRegister:
     AUTH = "https://auth.openai.com"
 
     def __init__(self, proxy: str = None, tag: str = ""):
-        self.tag = tag  # 线程标识，用于日志
+        self.tag = tag  # Thread tag for logs
         self.device_id = str(uuid.uuid4())
         self.auth_session_logging_id = str(uuid.uuid4())
         self.impersonate, self.chrome_major, self.chrome_full, self.ua, self.sec_ch_ua = _random_chrome_version()
@@ -687,10 +687,10 @@ class ChatGPTRegister:
         with _print_lock:
             print(f"{prefix}{msg}")
 
-    # ==================== DuckMail 临时邮箱 ====================
+    # ==================== DuckMail Temp Email ====================
 
     def _create_duckmail_session(self):
-        """创建带重试的 DuckMail 请求会话"""
+        """Create a DuckMail session with retries."""
         session = curl_requests.Session()
         session.headers.update({
             "User-Agent": self.ua,
@@ -701,10 +701,10 @@ class ChatGPTRegister:
             session.proxies = {"http": self.proxy, "https": self.proxy}
         return session
 
-    # ==================== temp-mail 临时邮箱 ====================
+    # ==================== temp-mail Temp Email ====================
 
     def _create_tempmail_session(self):
-        """创建 temp-mail 请求会话"""
+        """Create a temp-mail session."""
         session = curl_requests.Session()
         session.headers.update({
             "User-Agent": self.ua,
@@ -716,21 +716,21 @@ class ChatGPTRegister:
         return session
 
     def create_temp_email_tempmail(self):
-        """生成随机邮箱地址（无需调用 API 创建），返回 (email, password, mail_token)。
-        mail_token 直接复用 email 地址字符串，读取邮件时通过 admin API 按 address 过滤。
+        """Generate a random email (no API call), return (email, password, mail_token).
+        mail_token reuses the email address string; when reading mail, admin API filters by address.
         """
         if not TEMPMAIL_ADMIN_AUTH:
-            raise Exception("TEMPMAIL_ADMIN_AUTH 未设置，无法使用 temp-mail")
+            raise Exception("TEMPMAIL_ADMIN_AUTH not set, cannot use temp-mail")
 
         chars = string.ascii_lowercase + string.digits
         length = random.randint(8, 13)
         email_local = "".join(random.choice(chars) for _ in range(length))
         email = f"{email_local}@{TEMPMAIL_DOMAIN}"
-        # mail_token 复用 email，_fetch_emails_tempmail 用它作为 address 过滤参数
+        # mail_token reuses email; _fetch_emails_tempmail uses it as address filter
         return email, "", email
 
     def _fetch_emails_tempmail(self, mail_token: str):
-        """通过 admin API 按 address 过滤获取邮件列表，mail_token 即邮箱地址"""
+        """Fetch emails via admin API filtered by address; mail_token is the email address."""
         try:
             session = self._create_tempmail_session()
             headers = {"x-admin-auth": TEMPMAIL_ADMIN_AUTH}
@@ -752,24 +752,24 @@ class ChatGPTRegister:
         return []
 
     def _fetch_email_detail_tempmail(self, mail_token: str, msg_id):
-        """获取 temp-mail 单封邮件详情（列表条目已包含 text/html，直接返回）"""
-        # temp-mail /api/mails 列表条目通常已含邮件正文，无需单独获取详情
+        """Fetch temp-mail detail (list entries already include text/html, return None)."""
+        # temp-mail /api/mails entries usually contain the body, no extra fetch needed
         return None
 
-    # ==================== 统一邮件接口 ====================
+    # ==================== Unified Mail Interface ====================
 
     def create_temp_email(self):
-        """根据 MAIL_PROVIDER 创建临时邮箱，返回 (email, password, mail_token)"""
+        """Create temp email based on MAIL_PROVIDER, return (email, password, mail_token)."""
         if MAIL_PROVIDER == "tempmail":
             return self.create_temp_email_tempmail()
         return self._create_temp_email_duckmail()
 
     def _create_temp_email_duckmail(self):
-        """创建 DuckMail 临时邮箱，返回 (email, password, mail_token)"""
+        """Create a DuckMail temp email, return (email, password, mail_token)."""
         if not DUCKMAIL_BEARER:
-            raise Exception("DUCKMAIL_BEARER 未设置，无法创建临时邮箱")
+            raise Exception("DUCKMAIL_BEARER not set, cannot create temp email")
 
-        # 生成随机邮箱前缀 8-13 位
+        # Generate a random email prefix (8-13 chars)
         chars = string.ascii_lowercase + string.digits
         length = random.randint(8, 13)
         email_local = "".join(random.choice(chars) for _ in range(length))
@@ -781,7 +781,7 @@ class ChatGPTRegister:
         session = self._create_duckmail_session()
 
         try:
-            # 1. 创建账号
+            # 1. Create account
             payload = {"address": email, "password": password}
             res = session.post(
                 f"{api_base}/accounts",
@@ -792,9 +792,9 @@ class ChatGPTRegister:
             )
 
             if res.status_code not in [200, 201]:
-                raise Exception(f"创建邮箱失败: {res.status_code} - {res.text[:200]}")
+                raise Exception(f"Failed to create mailbox: {res.status_code} - {res.text[:200]}")
 
-            # 2. 获取 Token（用于读取邮件）
+            # 2. Fetch token (for reading emails)
             time.sleep(0.5)
             token_payload = {"address": email, "password": password}
             token_res = session.post(
@@ -810,13 +810,13 @@ class ChatGPTRegister:
                 if mail_token:
                     return email, password, mail_token
 
-            raise Exception(f"获取邮件 Token 失败: {token_res.status_code}")
+            raise Exception(f"Failed to fetch mail token: {token_res.status_code}")
 
         except Exception as e:
-            raise Exception(f"DuckMail 创建邮箱失败: {e}")
+            raise Exception(f"DuckMail mailbox creation failed: {e}")
 
     def _fetch_emails_duckmail(self, mail_token: str):
-        """从 DuckMail 获取邮件列表"""
+        """Fetch email list from DuckMail."""
         try:
             api_base = DUCKMAIL_API_BASE.rstrip("/")
             headers = {"Authorization": f"Bearer {mail_token}"}
@@ -838,7 +838,7 @@ class ChatGPTRegister:
             return []
 
     def _fetch_email_detail_duckmail(self, mail_token: str, msg_id: str):
-        """获取 DuckMail 单封邮件详情"""
+        """Fetch a single DuckMail email detail."""
         try:
             api_base = DUCKMAIL_API_BASE.rstrip("/")
             headers = {"Authorization": f"Bearer {mail_token}"}
@@ -861,15 +861,15 @@ class ChatGPTRegister:
         return None
 
     def _extract_verification_code(self, email_content: str):
-        """从邮件内容提取 6 位验证码"""
+        """Extract 6-digit verification code from email content."""
         if not email_content:
             return None
 
         patterns = [
             r"Verification code:?\s*(\d{6})",
             r"code is\s*(\d{6})",
-            r"代码为[:：]?\s*(\d{6})",
-            r"验证码[:：]?\s*(\d{6})",
+            r"Code[:：]?\s*(\d{6})",
+            r"Verification code[:：]?\s*(\d{6})",
             r">\s*(\d{6})\s*<",
             r"(?<![#&])\b(\d{6})\b",
         ]
@@ -877,20 +877,20 @@ class ChatGPTRegister:
         for pattern in patterns:
             matches = re.findall(pattern, email_content, re.IGNORECASE)
             for code in matches:
-                if code == "177010":  # 已知误判
+                if code == "177010":  # Known false positive
                     continue
                 return code
         return None
 
     def wait_for_verification_email(self, mail_token: str, timeout: int = 120):
-        """等待并提取 OpenAI 验证码（根据 MAIL_PROVIDER 分发到对应实现）"""
+        """Wait and extract OpenAI OTP (dispatch by MAIL_PROVIDER)."""
         if MAIL_PROVIDER == "tempmail":
             return self._wait_for_verification_email_tempmail(mail_token, timeout)
         return self._wait_for_verification_email_duckmail(mail_token, timeout)
 
     def _wait_for_verification_email_duckmail(self, mail_token: str, timeout: int = 120):
-        """等待并提取 OpenAI 验证码 (DuckMail)"""
-        self._print(f"[OTP] 等待验证码邮件 (最多 {timeout}s)...")
+        """Wait and extract OpenAI OTP (DuckMail)."""
+        self._print(f"[OTP] Waiting for OTP email (up to {timeout}s)...")
         start_time = time.time()
 
         while time.time() - start_time < timeout:
@@ -905,44 +905,44 @@ class ChatGPTRegister:
                         content = detail.get("text") or detail.get("html") or ""
                         code = self._extract_verification_code(content)
                         if code:
-                            self._print(f"[OTP] 验证码: {code}")
+                            self._print(f"[OTP] OTP: {code}")
                             return code
 
             elapsed = int(time.time() - start_time)
-            self._print(f"[OTP] 等待中... ({elapsed}s/{timeout}s)")
+            self._print(f"[OTP] Waiting... ({elapsed}s/{timeout}s)")
             time.sleep(3)
 
-        self._print(f"[OTP] 超时 ({timeout}s)")
+        self._print(f"[OTP] Timeout ({timeout}s)")
         return None
 
     def _wait_for_verification_email_tempmail(self, mail_token: str, timeout: int = 120):
-        """等待并提取 OpenAI 验证码 (temp-mail)
-        temp-mail admin/mails 返回的每条邮件含 raw 字段（完整 MIME 报文），
-        Subject 行格式为 'Your ChatGPT code is 123456'。
+        """Wait and extract OpenAI OTP (temp-mail).
+        temp-mail admin/mails returns entries with raw (full MIME).
+        Subject format: 'Your ChatGPT code is 123456'.
         """
-        self._print(f"[OTP] 等待验证码邮件 (temp-mail, 最多 {timeout}s)...")
+        self._print(f"[OTP] Waiting for OTP email (temp-mail, up to {timeout}s)...")
         start_time = time.time()
 
         while time.time() - start_time < timeout:
             messages = self._fetch_emails_tempmail(mail_token)
             if messages:
                 for msg in messages[:5]:
-                    # temp-mail 返回 raw 字段（完整 MIME 原始报文）
+                    # temp-mail returns raw field (full MIME)
                     content = (msg.get("raw") or msg.get("text") or msg.get("html")
                                or msg.get("body") or msg.get("content") or "")
                     code = self._extract_verification_code(content)
                     if code:
-                        self._print(f"[OTP] 验证码: {code}")
+                        self._print(f"[OTP] OTP: {code}")
                         return code
 
             elapsed = int(time.time() - start_time)
-            self._print(f"[OTP] 等待中... ({elapsed}s/{timeout}s)")
+            self._print(f"[OTP] Waiting... ({elapsed}s/{timeout}s)")
             time.sleep(3)
 
-        self._print(f"[OTP] 超时 ({timeout}s)")
+        self._print(f"[OTP] Timeout ({timeout}s)")
         return None
 
-    # ==================== 注册流程 ====================
+    # ==================== Registration Flow ====================
 
     def visit_homepage(self):
         url = f"{self.BASE}/"
@@ -953,17 +953,17 @@ class ChatGPTRegister:
         self._log("0. Visit homepage", "GET", url, r.status_code,
                    {"cookies_count": len(self.session.cookies)})
         if r.status_code == 403:
-            raise Exception(f"visit_homepage 返回 403，IP 可能被封锁或缺少代理，请更换代理后重试")
+            raise Exception("visit_homepage returned 403. IP may be blocked or proxy missing. Switch proxy and retry.")
 
     def get_csrf(self) -> str:
         url = f"{self.BASE}/api/auth/csrf"
         r = self.session.get(url, headers={"Accept": "application/json", "Referer": f"{self.BASE}/"})
         if r.status_code != 200:
-            raise Exception(f"get_csrf 请求失败: HTTP {r.status_code} — {r.text[:200]}")
+            raise Exception(f"get_csrf request failed: HTTP {r.status_code} — {r.text[:200]}")
         try:
             data = r.json()
-        except Exception as e:
-            raise Exception(f"get_csrf 响应不是有效 JSON (status={r.status_code}): {r.text[:200]}")
+        except Exception:
+            raise Exception(f"get_csrf response is not valid JSON (status={r.status_code}): {r.text[:200]}")
         token = data.get("csrfToken", "")
         self._log("1. Get CSRF", "GET", url, r.status_code, data)
         if not token:
@@ -1059,10 +1059,10 @@ class ChatGPTRegister:
         self._log("8. Callback", "GET", url, r.status_code, {"final_url": str(r.url)})
         return r.status_code, {"final_url": str(r.url)}
 
-    # ==================== 自动注册主流程 ====================
+    # ==================== Main Auto-Registration Flow ====================
 
     def run_register(self, email, password, name, birthdate, mail_token):
-        """使用 DuckMail 的注册流程"""
+        """Registration flow using DuckMail."""
         self.visit_homepage()
         _random_delay(0.3, 0.8)
         csrf = self.get_csrf()
@@ -1082,55 +1082,55 @@ class ChatGPTRegister:
             _random_delay(0.5, 1.0)
             status, data = self.register(email, password)
             if status != 200:
-                raise Exception(f"Register 失败 ({status}): {data}")
-            # register 之后可能还需要 send_otp（全新注册流程中 OTP 不一定在 authorize 时发送）
+                raise Exception(f"Register failed ({status}): {data}")
+            # register may still need send_otp (in new flows OTP may not be sent on authorize)
             _random_delay(0.3, 0.8)
             self.send_otp()
             need_otp = True
         elif "email-verification" in final_path or "email-otp" in final_path:
-            self._print("跳到 OTP 验证阶段 (authorize 已触发 OTP，不再重复发送)")
-            # 不调用 send_otp()，因为 authorize 重定向到 email-verification 时服务器已发送 OTP
+            self._print("Jump to OTP verification (authorize already triggered OTP, no resend)")
+            # Do not call send_otp(): authorize redirect already sent OTP
             need_otp = True
         elif "about-you" in final_path:
-            self._print("跳到填写信息阶段")
+            self._print("Jump to profile info stage")
             _random_delay(0.5, 1.0)
             self.create_account(name, birthdate)
             _random_delay(0.3, 0.5)
             self.callback()
             return True
         elif "callback" in final_path or "chatgpt.com" in final_url:
-            self._print("账号已完成注册")
+            self._print("Account registration completed")
             return True
         else:
-            self._print(f"未知跳转: {final_url}")
+            self._print(f"Unknown redirect: {final_url}")
             self.register(email, password)
             self.send_otp()
             need_otp = True
 
         if need_otp:
-            # 使用 DuckMail 等待验证码
+            # Wait for OTP (DuckMail)
             otp_code = self.wait_for_verification_email(mail_token)
             if not otp_code:
-                raise Exception("未能获取验证码")
+                raise Exception("Failed to get OTP")
 
             _random_delay(0.3, 0.8)
             status, data = self.validate_otp(otp_code)
             if status != 200:
-                self._print("验证码失败，重试...")
+                self._print("OTP validation failed, retrying...")
                 self.send_otp()
                 _random_delay(1.0, 2.0)
                 otp_code = self.wait_for_verification_email(mail_token, timeout=60)
                 if not otp_code:
-                    raise Exception("重试后仍未获取验证码")
+                    raise Exception("Still failed to get OTP after retry")
                 _random_delay(0.3, 0.8)
                 status, data = self.validate_otp(otp_code)
                 if status != 200:
-                    raise Exception(f"验证码失败 ({status}): {data}")
+                    raise Exception(f"OTP validation failed ({status}): {data}")
 
         _random_delay(0.5, 1.5)
         status, data = self.create_account(name, birthdate)
         if status != 200:
-            raise Exception(f"Create account 失败 ({status}): {data}")
+            raise Exception(f"Create account failed ({status}): {data}")
         _random_delay(0.2, 0.5)
         self.callback()
         return True
@@ -1198,27 +1198,27 @@ class ChatGPTRegister:
             final_url = str(resp.url)
             code = _extract_code_from_url(final_url)
             if code:
-                self._print("[OAuth] allow_redirect 命中最终 URL code")
+                self._print("[OAuth] allow_redirect matched final URL code")
                 return code
 
             for r in getattr(resp, "history", []) or []:
                 loc = r.headers.get("Location", "")
                 code = _extract_code_from_url(loc)
                 if code:
-                    self._print("[OAuth] allow_redirect 命中 history Location code")
+                    self._print("[OAuth] allow_redirect matched history Location code")
                     return code
                 code = _extract_code_from_url(str(r.url))
                 if code:
-                    self._print("[OAuth] allow_redirect 命中 history URL code")
+                    self._print("[OAuth] allow_redirect matched history URL code")
                     return code
         except Exception as e:
             maybe_localhost = re.search(r'(https?://localhost[^\s\'\"]+)', str(e))
             if maybe_localhost:
                 code = _extract_code_from_url(maybe_localhost.group(1))
                 if code:
-                    self._print("[OAuth] allow_redirect 从 localhost 异常提取 code")
+                    self._print("[OAuth] allow_redirect extracted code from localhost exception")
                     return code
-            self._print(f"[OAuth] allow_redirect 异常: {e}")
+            self._print(f"[OAuth] allow_redirect exception: {e}")
 
         return None
 
@@ -1248,9 +1248,9 @@ class ChatGPTRegister:
                 if maybe_localhost:
                     code = _extract_code_from_url(maybe_localhost.group(1))
                     if code:
-                        self._print(f"[OAuth] follow[{hop + 1}] 命中 localhost 回调")
+                        self._print(f"[OAuth] follow[{hop + 1}] matched localhost callback")
                         return code, maybe_localhost.group(1)
-                self._print(f"[OAuth] follow[{hop + 1}] 请求异常: {e}")
+                self._print(f"[OAuth] follow[{hop + 1}] request exception: {e}")
                 return None, last_url
 
             last_url = str(resp.url)
@@ -1284,17 +1284,17 @@ class ChatGPTRegister:
                 cookie_names = [getattr(c, "name", "") for c in list(jar)]
             else:
                 cookie_names = list(self.session.cookies.keys())
-            self._print(f"[OAuth] 无法解码 oai-client-auth-session, cookies={cookie_names[:12]}")
+            self._print(f"[OAuth] Failed to decode oai-client-auth-session, cookies={cookie_names[:12]}")
             return None
 
         workspaces = session_data.get("workspaces", [])
         if not workspaces:
-            self._print("[OAuth] session 中没有 workspace 信息")
+            self._print("[OAuth] No workspace info in session")
             return None
 
         workspace_id = (workspaces[0] or {}).get("id")
         if not workspace_id:
-            self._print("[OAuth] workspace_id 为空")
+            self._print("[OAuth] workspace_id is empty")
             return None
 
         h = {
@@ -1330,13 +1330,13 @@ class ChatGPTRegister:
             return code
 
         if resp.status_code != 200:
-            self._print(f"[OAuth] workspace/select 失败: {resp.status_code}")
+            self._print(f"[OAuth] workspace/select failed: {resp.status_code}")
             return None
 
         try:
             ws_data = resp.json()
         except Exception:
-            self._print("[OAuth] workspace/select 响应不是 JSON")
+            self._print("[OAuth] workspace/select response is not JSON")
             return None
 
         ws_next = ws_data.get("continue_url", "")
@@ -1386,7 +1386,7 @@ class ChatGPTRegister:
                 try:
                     org_data = resp_org.json()
                 except Exception:
-                    self._print("[OAuth] organization/select 响应不是 JSON")
+                    self._print("[OAuth] organization/select response is not JSON")
                     return None
 
                 org_next = org_data.get("continue_url", "")
@@ -1411,9 +1411,9 @@ class ChatGPTRegister:
         return None
 
     def perform_codex_oauth_login_http(self, email: str, password: str, mail_token: str = None):
-        self._print("[OAuth] 开始执行 Codex OAuth 纯协议流程...")
+        self._print("[OAuth] Starting Codex OAuth protocol flow...")
 
-        # 兼容两种 domain 形式，确保 auth 域也带 oai-did
+        # Support both domain forms so auth domain also has oai-did
         self.session.cookies.set("oai-did", self.device_id, domain=".auth.openai.com")
         self.session.cookies.set("oai-did", self.device_id, domain="auth.openai.com")
 
@@ -1459,7 +1459,7 @@ class ChatGPTRegister:
                     impersonate=self.impersonate,
                 )
             except Exception as e:
-                self._print(f"[OAuth] /oauth/authorize 异常: {e}")
+                self._print(f"[OAuth] /oauth/authorize exception: {e}")
                 return False, ""
 
             final_url = str(r.url)
@@ -1467,10 +1467,10 @@ class ChatGPTRegister:
             # self._print(f"[OAuth] /oauth/authorize -> {r.status_code}, final={(final_url or '-')[:140]}, redirects={redirects}")
 
             has_login = any(getattr(c, "name", "") == "login_session" for c in self.session.cookies)
-            self._print(f"[OAuth] login_session: {'已获取' if has_login else '未获取'}")
+            self._print(f"[OAuth] login_session: {'acquired' if has_login else 'missing'}")
 
             if not has_login:
-                self._print("[OAuth] 未拿到 login_session，尝试访问 oauth2 auth 入口")
+                self._print("[OAuth] login_session missing, trying oauth2 auth entry")
                 oauth2_url = f"{OAUTH_ISSUER}/api/oauth/oauth2/auth"
                 try:
                     r2 = self.session.get(
@@ -1490,10 +1490,10 @@ class ChatGPTRegister:
                     redirects2 = len(getattr(r2, "history", []) or [])
                     # self._print(f"[OAuth] /api/oauth/oauth2/auth -> {r2.status_code}, final={(final_url or '-')[:140]}, redirects={redirects2}")
                 except Exception as e:
-                    self._print(f"[OAuth] /api/oauth/oauth2/auth 异常: {e}")
+                    self._print(f"[OAuth] /api/oauth/oauth2/auth exception: {e}")
 
                 has_login = any(getattr(c, "name", "") == "login_session" for c in self.session.cookies)
-                self._print(f"[OAuth] login_session(重试): {'已获取' if has_login else '未获取'}")
+                self._print(f"[OAuth] login_session(retry): {'acquired' if has_login else 'missing'}")
 
             return has_login, final_url
 
@@ -1507,7 +1507,7 @@ class ChatGPTRegister:
                 impersonate=self.impersonate,
             )
             if not sentinel_authorize:
-                self._print("[OAuth] authorize_continue 的 sentinel token 获取失败")
+                self._print("[OAuth] authorize_continue sentinel token fetch failed")
                 return None
 
             headers_continue = _oauth_json_headers(referer_url)
@@ -1523,7 +1523,7 @@ class ChatGPTRegister:
                     impersonate=self.impersonate,
                 )
             except Exception as e:
-                self._print(f"[OAuth] authorize/continue 异常: {e}")
+                self._print(f"[OAuth] authorize/continue exception: {e}")
                 return None
 
         has_login_session, authorize_final_url = _bootstrap_oauth_session()
@@ -1539,7 +1539,7 @@ class ChatGPTRegister:
 
         # self._print(f"[OAuth] /authorize/continue -> {resp_continue.status_code}")
         if resp_continue.status_code == 400 and "invalid_auth_step" in (resp_continue.text or ""):
-            self._print("[OAuth] invalid_auth_step，重新 bootstrap 后重试一次")
+            self._print("[OAuth] invalid_auth_step, re-bootstrap and retry once")
             has_login_session, authorize_final_url = _bootstrap_oauth_session()
             if not authorize_final_url:
                 return None
@@ -1547,16 +1547,16 @@ class ChatGPTRegister:
             resp_continue = _post_authorize_continue(continue_referer)
             if resp_continue is None:
                 return None
-            self._print(f"[OAuth] /authorize/continue(重试) -> {resp_continue.status_code}")
+            self._print(f"[OAuth] /authorize/continue(retry) -> {resp_continue.status_code}")
 
         if resp_continue.status_code != 200:
-            self._print(f"[OAuth] 邮箱提交失败: {resp_continue.text[:180]}")
+            self._print(f"[OAuth] Email submission failed: {resp_continue.text[:180]}")
             return None
 
         try:
             continue_data = resp_continue.json()
         except Exception:
-            self._print("[OAuth] authorize/continue 响应解析失败")
+            self._print("[OAuth] authorize/continue response parse failed")
             return None
 
         continue_url = continue_data.get("continue_url", "")
@@ -1573,7 +1573,7 @@ class ChatGPTRegister:
             impersonate=self.impersonate,
         )
         if not sentinel_pwd:
-            self._print("[OAuth] password_verify 的 sentinel token 获取失败")
+            self._print("[OAuth] password_verify sentinel token fetch failed")
             return None
 
         headers_verify = _oauth_json_headers(f"{OAUTH_ISSUER}/log-in/password")
@@ -1589,18 +1589,18 @@ class ChatGPTRegister:
                 impersonate=self.impersonate,
             )
         except Exception as e:
-            self._print(f"[OAuth] password/verify 异常: {e}")
+            self._print(f"[OAuth] password/verify exception: {e}")
             return None
 
         # self._print(f"[OAuth] /password/verify -> {resp_verify.status_code}")
         if resp_verify.status_code != 200:
-            self._print(f"[OAuth] 密码校验失败: {resp_verify.text[:180]}")
+            self._print(f"[OAuth] Password verification failed: {resp_verify.text[:180]}")
             return None
 
         try:
             verify_data = resp_verify.json()
         except Exception:
-            self._print("[OAuth] password/verify 响应解析失败")
+            self._print("[OAuth] password/verify response parse failed")
             return None
 
         continue_url = verify_data.get("continue_url", "") or continue_url
@@ -1614,9 +1614,9 @@ class ChatGPTRegister:
         )
 
         if need_oauth_otp:
-            self._print("[OAuth] 4/7 检测到邮箱 OTP 验证")
+            self._print("[OAuth] 4/7 Detected email OTP verification")
             if not mail_token:
-                self._print("[OAuth] OAuth 阶段需要邮箱 OTP，但未提供 mail_token")
+                self._print("[OAuth] OAuth stage requires email OTP, but mail_token is missing")
                 return None
 
             headers_otp = _oauth_json_headers(f"{OAUTH_ISSUER}/email-verification")
@@ -1633,7 +1633,7 @@ class ChatGPTRegister:
 
                 for msg in messages[:12]:
                     if MAIL_PROVIDER == "tempmail":
-                        # temp-mail 返回 raw 字段（完整 MIME 原始报文）
+                        # temp-mail returns raw field (full MIME)
                         content = (msg.get("raw") or msg.get("text") or msg.get("html")
                                    or msg.get("body") or msg.get("content") or "")
                     else:
@@ -1653,13 +1653,13 @@ class ChatGPTRegister:
 
                 if not candidate_codes:
                     elapsed = int(120 - max(0, otp_deadline - time.time()))
-                    self._print(f"[OAuth] OTP 等待中... ({elapsed}s/120s)")
+                    self._print(f"[OAuth] OTP waiting... ({elapsed}s/120s)")
                     time.sleep(2)
                     continue
 
                 for otp_code in candidate_codes:
                     tried_codes.add(otp_code)
-                    self._print(f"[OAuth] 尝试 OTP: {otp_code}")
+                    self._print(f"[OAuth] Trying OTP: {otp_code}")
                     try:
                         resp_otp = self.session.post(
                             f"{OAUTH_ISSUER}/api/accounts/email-otp/validate",
@@ -1670,23 +1670,23 @@ class ChatGPTRegister:
                             impersonate=self.impersonate,
                         )
                     except Exception as e:
-                        self._print(f"[OAuth] email-otp/validate 异常: {e}")
+                        self._print(f"[OAuth] email-otp/validate exception: {e}")
                         continue
 
                     # self._print(f"[OAuth] /email-otp/validate -> {resp_otp.status_code}")
                     if resp_otp.status_code != 200:
-                        self._print(f"[OAuth] OTP 无效，继续尝试下一条: {resp_otp.text[:160]}")
+                        self._print(f"[OAuth] OTP invalid, trying next: {resp_otp.text[:160]}")
                         continue
 
                     try:
                         otp_data = resp_otp.json()
                     except Exception:
-                        self._print("[OAuth] email-otp/validate 响应解析失败")
+                        self._print("[OAuth] email-otp/validate response parse failed")
                         continue
 
                     continue_url = otp_data.get("continue_url", "") or continue_url
                     page_type = (otp_data.get("page") or {}).get("type", "") or page_type
-                    self._print(f"[OAuth] OTP 验证通过 page={page_type or '-'} next={(continue_url or '-')[:140]}")
+                    self._print(f"[OAuth] OTP verified page={page_type or '-'} next={(continue_url or '-')[:140]}")
                     otp_success = True
                     break
 
@@ -1694,7 +1694,7 @@ class ChatGPTRegister:
                     time.sleep(2)
 
             if not otp_success:
-                self._print(f"[OAuth] OAuth 阶段 OTP 验证失败，已尝试 {len(tried_codes)} 个验证码")
+                self._print(f"[OAuth] OAuth stage OTP verification failed, tried {len(tried_codes)} codes")
                 return None
 
         code = None
@@ -1709,7 +1709,7 @@ class ChatGPTRegister:
             code = _extract_code_from_url(consent_url)
 
         if not code and consent_url:
-            self._print("[OAuth] 5/7 跟随 continue_url 提取 code")
+            self._print("[OAuth] 5/7 Follow continue_url to extract code")
             code, _ = self._oauth_follow_for_code(consent_url, referer=f"{OAUTH_ISSUER}/log-in/password")
 
         consent_hint = (
@@ -1724,18 +1724,18 @@ class ChatGPTRegister:
         if not code and consent_hint:
             if not consent_url:
                 consent_url = f"{OAUTH_ISSUER}/sign-in-with-chatgpt/codex/consent"
-            self._print("[OAuth] 6/7 执行 workspace/org 选择")
+            self._print("[OAuth] 6/7 Execute workspace/org selection")
             code = self._oauth_submit_workspace_and_org(consent_url)
 
         if not code:
             fallback_consent = f"{OAUTH_ISSUER}/sign-in-with-chatgpt/codex/consent"
-            self._print("[OAuth] 6/7 回退 consent 路径重试")
+            self._print("[OAuth] 6/7 Fallback to consent path and retry")
             code = self._oauth_submit_workspace_and_org(fallback_consent)
             if not code:
                 code, _ = self._oauth_follow_for_code(fallback_consent, referer=f"{OAUTH_ISSUER}/log-in/password")
 
         if not code:
-            self._print("[OAuth] 未获取到 authorization code")
+            self._print("[OAuth] Failed to obtain authorization code")
             return None
 
         self._print("[OAuth] 7/7 POST /oauth/token")
@@ -1755,36 +1755,36 @@ class ChatGPTRegister:
         # self._print(f"[OAuth] /oauth/token -> {token_resp.status_code}")
 
         if token_resp.status_code != 200:
-            self._print(f"[OAuth] token 交换失败: {token_resp.status_code} {token_resp.text[:200]}")
+            self._print(f"[OAuth] token exchange failed: {token_resp.status_code} {token_resp.text[:200]}")
             return None
 
         try:
             data = token_resp.json()
         except Exception:
-            self._print("[OAuth] token 响应解析失败")
+            self._print("[OAuth] token response parse failed")
             return None
 
         if not data.get("access_token"):
-            self._print("[OAuth] token 响应缺少 access_token")
+            self._print("[OAuth] token response missing access_token")
             return None
 
-        self._print("[OAuth] Codex Token 获取成功")
+        self._print("[OAuth] Codex token acquired")
         return data
 
 
-# ==================== 并发批量注册 ====================
+# ==================== Concurrent Batch Registration ====================
 
 def _register_one(idx, total, proxy, output_file):
-    """单个注册任务 (在线程中运行) - 使用 DuckMail 临时邮箱"""
+    """Single registration task (runs in a thread) - uses DuckMail temp email."""
     reg = None
     try:
         reg = ChatGPTRegister(proxy=proxy, tag=f"{idx}")
 
-        # 1. 创建 DuckMail 临时邮箱
-        reg._print("创建临时邮箱...")
+        # 1. Create DuckMail temp email
+        reg._print("Creating temp email...")
         email, email_pwd, mail_token = reg.create_temp_email()
         tag = email.split("@")[0]
-        reg.tag = tag  # 更新 tag
+        reg.tag = tag  # Update tag
 
         chatgpt_password = _generate_password()
         name = _random_name()
@@ -1792,77 +1792,77 @@ def _register_one(idx, total, proxy, output_file):
 
         with _print_lock:
             print(f"\n{'='*60}")
-            print(f"  [{idx}/{total}] 注册: {email}")
-            print(f"  ChatGPT密码: {chatgpt_password}")
-            print(f"  邮箱密码: {email_pwd}")
-            print(f"  姓名: {name} | 生日: {birthdate}")
+            print(f"  [{idx}/{total}] Register: {email}")
+            print(f"  ChatGPT password: {chatgpt_password}")
+            print(f"  Email password: {email_pwd}")
+            print(f"  Name: {name} | Birthdate: {birthdate}")
             print(f"{'='*60}")
 
-        # 2. 执行注册流程
+        # 2. Execute registration flow
         reg.run_register(email, chatgpt_password, name, birthdate, mail_token)
 
-        # 3. OAuth（可选）
+        # 3. OAuth (optional)
         oauth_ok = True
         if ENABLE_OAUTH:
-            reg._print("[OAuth] 开始获取 Codex Token...")
+            reg._print("[OAuth] Starting to fetch Codex token...")
             tokens = reg.perform_codex_oauth_login_http(email, chatgpt_password, mail_token=mail_token)
             oauth_ok = bool(tokens and tokens.get("access_token"))
             if oauth_ok:
                 _save_codex_tokens(email, tokens)
-                reg._print("[OAuth] Token 已保存")
+                reg._print("[OAuth] Token saved")
             else:
-                msg = "OAuth 获取失败"
+                msg = "OAuth fetch failed"
                 if OAUTH_REQUIRED:
-                    raise Exception(f"{msg}（oauth_required=true）")
-                reg._print(f"[OAuth] {msg}（按配置继续）")
+                    raise Exception(f"{msg} (oauth_required=true)")
+                reg._print(f"[OAuth] {msg} (continuing per config)")
 
-        # 4. 线程安全写入结果
+        # 4. Thread-safe result write
         with _file_lock:
             with open(output_file, "a", encoding="utf-8") as out:
                 out.write(f"{email}----{chatgpt_password}----{email_pwd}----oauth={'ok' if oauth_ok else 'fail'}\n")
 
         with _print_lock:
-            print(f"\n[OK] [{tag}] {email} 注册成功!")
+            print(f"\n[OK] [{tag}] {email} registered successfully!")
         return True, email, None
 
     except Exception as e:
         error_msg = str(e)
         with _print_lock:
-            print(f"\n[FAIL] [{idx}] 注册失败: {error_msg}")
+            print(f"\n[FAIL] [{idx}] Registration failed: {error_msg}")
             traceback.print_exc()
         return False, None, error_msg
 
 
 def run_batch(total_accounts: int = 3, output_file="registered_accounts.txt",
               max_workers=3, proxy=None):
-    """并发批量注册"""
+    """Concurrent batch registration."""
 
     if MAIL_PROVIDER == "tempmail":
         if not TEMPMAIL_ADMIN_AUTH:
-            print("❌ 错误: 未设置 TEMPMAIL_ADMIN_AUTH 环境变量")
-            print("   请设置: export TEMPMAIL_ADMIN_AUTH='your_admin_password'")
+            print("❌ Error: TEMPMAIL_ADMIN_AUTH environment variable not set")
+            print("   Set it: export TEMPMAIL_ADMIN_AUTH='your_admin_password'")
             return
     elif not DUCKMAIL_BEARER:
-        print("❌ 错误: 未设置 DUCKMAIL_BEARER 环境变量")
-        print("   请设置: export DUCKMAIL_BEARER='your_api_key_here'")
-        print("   或: set DUCKMAIL_BEARER=your_api_key_here (Windows)")
+        print("❌ Error: DUCKMAIL_BEARER environment variable not set")
+        print("   Set it: export DUCKMAIL_BEARER='your_api_key_here'")
+        print("   Or: set DUCKMAIL_BEARER=your_api_key_here (Windows)")
         return
 
     actual_workers = min(max_workers, total_accounts)
     print(f"\n{'#'*60}")
-    print(f"  ChatGPT 批量自动注册")
-    print(f"  邮件提供商: {MAIL_PROVIDER.upper()}")
-    print(f"  注册数量: {total_accounts} | 并发数: {actual_workers}")
+    print("  ChatGPT bulk auto-registration")
+    print(f"  Mail provider: {MAIL_PROVIDER.upper()}")
+    print(f"  Total: {total_accounts} | Concurrency: {actual_workers}")
     if MAIL_PROVIDER == "tempmail":
-        print(f"  temp-mail: {TEMPMAIL_API_BASE} | 域名: {TEMPMAIL_DOMAIN}")
+        print(f"  temp-mail: {TEMPMAIL_API_BASE} | Domain: {TEMPMAIL_DOMAIN}")
     else:
         print(f"  DuckMail: {DUCKMAIL_API_BASE}")
-    print(f"  OAuth: {'开启' if ENABLE_OAUTH else '关闭'} | required: {'是' if OAUTH_REQUIRED else '否'}")
+    print(f"  OAuth: {'on' if ENABLE_OAUTH else 'off'} | required: {'yes' if OAUTH_REQUIRED else 'no'}")
     if ENABLE_OAUTH:
         print(f"  OAuth Issuer: {OAUTH_ISSUER}")
         print(f"  OAuth Client: {OAUTH_CLIENT_ID}")
-        print(f"  Token输出: {TOKEN_JSON_DIR}/, {AK_FILE}, {RK_FILE}")
-    print(f"  输出文件: {output_file}")
+        print(f"  Token output: {TOKEN_JSON_DIR}/, {AK_FILE}, {RK_FILE}")
+    print(f"  Output file: {output_file}")
     print(f"{'#'*60}\n")
 
     success_count = 0
@@ -1885,76 +1885,76 @@ def run_batch(total_accounts: int = 3, output_file="registered_accounts.txt",
                     success_count += 1
                 else:
                     fail_count += 1
-                    print(f"  [账号 {idx}] 失败: {err}")
+                    print(f"  [Account {idx}] Failed: {err}")
             except Exception as e:
                 fail_count += 1
                 with _print_lock:
-                    print(f"[FAIL] 账号 {idx} 线程异常: {e}")
+                    print(f"[FAIL] Account {idx} thread exception: {e}")
 
     elapsed = time.time() - start_time
     avg = elapsed / total_accounts if total_accounts else 0
     print(f"\n{'#'*60}")
-    print(f"  注册完成! 耗时 {elapsed:.1f} 秒")
-    print(f"  总数: {total_accounts} | 成功: {success_count} | 失败: {fail_count}")
-    print(f"  平均速度: {avg:.1f} 秒/个")
+    print(f"  Registration complete! Elapsed {elapsed:.1f}s")
+    print(f"  Total: {total_accounts} | Success: {success_count} | Fail: {fail_count}")
+    print(f"  Average speed: {avg:.1f}s/account")
     if success_count > 0:
-        print(f"  结果文件: {output_file}")
+        print(f"  Result file: {output_file}")
     print(f"{'#'*60}")
 
 
 def main():
     print("=" * 60)
-    print("  ChatGPT 批量自动注册工具")
-    print(f"  邮件提供商: {MAIL_PROVIDER.upper()}")
+    print("  ChatGPT bulk auto-registration tool")
+    print(f"  Mail provider: {MAIL_PROVIDER.upper()}")
     print("=" * 60)
 
-    # 检查邮件提供商配置
+    # Check mail provider config
     if MAIL_PROVIDER == "tempmail":
         if not TEMPMAIL_ADMIN_AUTH:
-            print("\n⚠️  警告: 未设置 TEMPMAIL_ADMIN_AUTH")
-            print("   请编辑 config.json 设置 tempmail_admin_auth，或设置环境变量:")
+            print("\n⚠️  Warning: TEMPMAIL_ADMIN_AUTH not set")
+            print("   Edit config.json tempmail_admin_auth or set env vars:")
             print("   Windows: set TEMPMAIL_ADMIN_AUTH=your_admin_password")
             print("   Linux/Mac: export TEMPMAIL_ADMIN_AUTH='your_admin_password'")
-            print("\n   按 Enter 继续尝试运行 (可能会失败)...")
+            print("\n   Press Enter to continue (may fail)...")
             input()
     elif not DUCKMAIL_BEARER:
-        print("\n⚠️  警告: 未设置 DUCKMAIL_BEARER")
-        print("   请编辑 config.json 设置 duckmail_bearer，或设置环境变量:")
+        print("\n⚠️  Warning: DUCKMAIL_BEARER not set")
+        print("   Edit config.json duckmail_bearer or set env vars:")
         print("   Windows: set DUCKMAIL_BEARER=your_api_key_here")
         print("   Linux/Mac: export DUCKMAIL_BEARER='your_api_key_here'")
-        print("\n   按 Enter 继续尝试运行 (可能会失败)...")
+        print("\n   Press Enter to continue (may fail)...")
         input()
 
-    # 交互式代理配置
+    # Interactive proxy config
     proxy = DEFAULT_PROXY
     if proxy:
-        print(f"[Info] 检测到默认代理: {proxy}")
-        use_default = input("使用此代理? (Y/n): ").strip().lower()
+        print(f"[Info] Detected default proxy: {proxy}")
+        use_default = input("Use this proxy? (Y/n): ").strip().lower()
         if use_default == "n":
-            proxy = input("输入代理地址 (留空=不使用代理): ").strip() or None
+            proxy = input("Enter proxy address (blank = no proxy): ").strip() or None
     else:
         env_proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") \
                  or os.environ.get("ALL_PROXY") or os.environ.get("all_proxy")
         if env_proxy:
-            print(f"[Info] 检测到环境变量代理: {env_proxy}")
-            use_env = input("使用此代理? (Y/n): ").strip().lower()
+            print(f"[Info] Detected env proxy: {env_proxy}")
+            use_env = input("Use this proxy? (Y/n): ").strip().lower()
             if use_env == "n":
-                proxy = input("输入代理地址 (留空=不使用代理): ").strip() or None
+                proxy = input("Enter proxy address (blank = no proxy): ").strip() or None
             else:
                 proxy = env_proxy
         else:
-            proxy = input("输入代理地址 (如 http://127.0.0.1:7890，留空=不使用代理): ").strip() or None
+            proxy = input("Enter proxy address (e.g. http://127.0.0.1:7890, blank = no proxy): ").strip() or None
 
     if proxy:
-        print(f"[Info] 使用代理: {proxy}")
+        print(f"[Info] Using proxy: {proxy}")
     else:
-        print("[Info] 不使用代理")
+        print("[Info] No proxy")
 
-    # 输入注册数量
-    count_input = input(f"\n注册账号数量 (默认 {DEFAULT_TOTAL_ACCOUNTS}): ").strip()
+    # Input registration count
+    count_input = input(f"\nNumber of accounts (default {DEFAULT_TOTAL_ACCOUNTS}): ").strip()
     total_accounts = int(count_input) if count_input.isdigit() and int(count_input) > 0 else DEFAULT_TOTAL_ACCOUNTS
 
-    workers_input = input("并发数 (默认 3): ").strip()
+    workers_input = input("Concurrency (default 3): ").strip()
     max_workers = int(workers_input) if workers_input.isdigit() and int(workers_input) > 0 else 3
 
     run_batch(total_accounts=total_accounts, output_file=DEFAULT_OUTPUT_FILE,

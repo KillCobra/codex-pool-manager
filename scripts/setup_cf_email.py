@@ -69,13 +69,13 @@ def main() -> int:
     headers = cf_headers(cfg)
 
     if not domains:
-        print("mail.domains 为空")
+        print("mail.domains is empty")
         return 1
     if not worker_url:
-        print("mail.cf_worker_url 为空")
+        print("mail.cf_worker_url is empty")
         return 1
     if not headers["X-Auth-Email"] or not headers["X-Auth-Key"]:
-        print("cloudflare.email/api_key 未配置")
+        print("cloudflare.email/api_key not configured")
         return 1
 
     for domain in domains:

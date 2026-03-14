@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# 从 GitHub 下载 CLIProxyAPI 最新 release
+# Download the latest CLIProxyAPI release from GitHub
 REPO="router-for-me/CLIProxyAPI"
 INSTALL_DIR="./cpa"
 TMP_DIR="$(mktemp -d)"

@@ -7,8 +7,8 @@ CONFIG_DIR="$HOME/.config/mihomo-codex"
 CONFIG_DST="$CONFIG_DIR/config.yaml"
 
 if ! command -v mihomo >/dev/null 2>&1; then
-  echo "mihomo 未安装，请先安装 mihomo 或使用包管理器安装。"
-  echo "示例: sudo apt install mihomo (如仓库可用)"
+  echo "mihomo is not installed. Install it first or use your package manager."
+  echo "Example: sudo apt install mihomo (if available in your repos)"
   exit 1
 fi
 
@@ -24,7 +24,7 @@ PY
 )"
 
 if [ -z "$SUB_URL" ]; then
-  read -r -p "请输入订阅链接(可留空): " SUB_URL
+  read -r -p "Enter subscription URL (optional): " SUB_URL
 fi
 
 if [ -n "$SUB_URL" ]; then
@@ -55,4 +55,4 @@ EOF
 sudo systemctl daemon-reload
 sudo systemctl enable --now mihomo-codex
 sudo systemctl status mihomo-codex --no-pager || true
-echo "mihomo 已配置，HTTP 代理默认 127.0.0.1:7894"
+echo "mihomo configured. Default HTTP proxy is 127.0.0.1:7894"

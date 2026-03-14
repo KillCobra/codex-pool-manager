@@ -1,5 +1,5 @@
-// Cloudflare Worker: 接收邮件写入 KV，提供 /get-otp 接口
-// 这是已在生产环境验证的 v5 版本
+// Cloudflare Worker: receive emails, write to KV, expose /get-otp
+// Production-validated v5
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);

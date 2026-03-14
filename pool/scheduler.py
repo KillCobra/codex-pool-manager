@@ -40,16 +40,16 @@ def cmd_status() -> None:
     available = reservoir.count_available()
     total = reservoir.count_all()
     expiring = len(pool_manager.get_expiring_soon(days=2))
-    print(f"CPA号池: {active}/{POOL_MAX}")
-    print(f"蓄水池可用: {available}")
-    print(f"蓄水池总量: {total}")
-    print(f"2天内过期: {expiring}")
+    print(f"CPA pool: {active}/{POOL_MAX}")
+    print(f"Reservoir available: {available}")
+    print(f"Reservoir total: {total}")
+    print(f"Expiring within 2 days: {expiring}")
 
 
 def cmd_fill_pool() -> None:
     active = pool_manager.count_active()
     if active >= POOL_MIN:
-        print(f"号池充足: {active} >= {POOL_MIN}")
+        print(f"Pool is sufficient: {active} >= {POOL_MIN}")
         return
 
     need = min(POOL_MAX - active, POOL_MAX)
@@ -63,7 +63,9 @@ def cmd_fill_pool() -> None:
             reservoir.mark_imported(account["email"])
             imported += 1
 
-    print(f"fill_pool: 当前{active}, 需要{need}, 成功补充{imported}, 结果{pool_manager.count_active()}")
+    print(
+        f"fill_pool: current={active}, need={need}, imported={imported}, result={pool_manager.count_active()}"
+    )
 
 
 def cmd_refresh_and_clean() -> None:
@@ -96,7 +98,9 @@ def cmd_refresh_and_clean() -> None:
         pool_manager.remove_account(email)
         reservoir.mark_dead(email)
 
-    print(f"refresh_and_clean: 过期待刷新{len(expiring)}, 刷新成功{refreshed}, 清理{len(to_remove)}")
+    print(
+        f"refresh_and_clean: expiring={len(expiring)}, refreshed={refreshed}, cleaned={len(to_remove)}"
+    )
     cmd_fill_pool()
 
 

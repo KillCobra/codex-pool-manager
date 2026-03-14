@@ -37,8 +37,8 @@ def cmd_status(_: argparse.Namespace) -> int:
     cpa = cfg.get("cpa", {})
     capsolver = cfg.get("capsolver", {})
     if not cpa.get("api_key") or not capsolver.get("api_key"):
-        print("⚠️  config.yaml 未配置，请先填写必填项后再运行。")
-        print("    参考: config.yaml 中的注释说明")
+        print("⚠️  config.yaml is not configured. Fill required fields and try again.")
+        print("    See: comments in config.yaml")
         return 1
     return run_py(ROOT / "pool" / "scheduler.py", ["status"], cwd=ROOT / "pool")
 
@@ -55,7 +55,7 @@ def cmd_check_quota(_: argparse.Namespace) -> int:
     cfg = load_config()
     cpa = cfg.get("cpa", {})
     if not cpa.get("url") or not cpa.get("api_key"):
-        print("cpa.url / cpa.api_key 未配置")
+        print("cpa.url / cpa.api_key not configured")
         return 1
     return run_py(
         ROOT / "cleaner" / "clean_codex.py",
@@ -68,7 +68,7 @@ def cmd_restore_quota(_: argparse.Namespace) -> int:
     cfg = load_config()
     cpa = cfg.get("cpa", {})
     if not cpa.get("url") or not cpa.get("api_key"):
-        print("cpa.url / cpa.api_key 未配置")
+        print("cpa.url / cpa.api_key not configured")
         return 1
     return run_py(
         ROOT / "cleaner" / "clean_codex.py",
@@ -81,7 +81,7 @@ def cmd_clean(_: argparse.Namespace) -> int:
     cfg = load_config()
     cpa = cfg.get("cpa", {})
     if not cpa.get("url") or not cpa.get("api_key"):
-        print("cpa.url / cpa.api_key 未配置")
+        print("cpa.url / cpa.api_key not configured")
         return 1
     rc1 = run_py(
         ROOT / "cleaner" / "clean_codex.py",
@@ -150,7 +150,7 @@ def cmd_preset_setup(args: argparse.Namespace) -> int:
 
 
 def cmd_start_scheduler(_: argparse.Namespace) -> int:
-    print("建议 crontab 守护以下任务：")
+    print("Recommended crontab tasks to run:")
     print("*/5 * * * * cd /path/to/codex-pool-manager && python manage.py fill-pool >> logs/cron.log 2>&1")
     print("0 */6 * * * cd /path/to/codex-pool-manager && python manage.py refresh >> logs/cron.log 2>&1")
     print("0 2 * * * cd /path/to/codex-pool-manager && python manage.py clean >> logs/cron.log 2>&1")
@@ -163,7 +163,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("status").set_defaults(func=cmd_status)
     r = sub.add_parser("register")
-    r.add_argument("--domain", help="覆盖 mail.domains[0]")
+    r.add_argument("--domain", help="Override mail.domains[0]")
     r.set_defaults(func=cmd_register)
     sub.add_parser("fill-pool").set_defaults(func=cmd_fill_pool)
     sub.add_parser("clean").set_defaults(func=cmd_clean)
@@ -174,7 +174,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("install-cpa").set_defaults(func=cmd_install_cpa)
     sub.add_parser("setup-proxy").set_defaults(func=cmd_setup_proxy)
     f = sub.add_parser("preset-setup")
-    f.add_argument("--profile", help="预设配置 profile.yaml 路径")
+    f.add_argument("--profile", help="Preset profile.yaml path")
     f.set_defaults(func=cmd_preset_setup)
     sub.add_parser("start-scheduler").set_defaults(func=cmd_start_scheduler)
     return p
