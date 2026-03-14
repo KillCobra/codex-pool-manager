@@ -30,10 +30,11 @@ fi
 if [ -n "$SUB_URL" ]; then
   python3 - <<PY
 from pathlib import Path
-p = Path('$CONFIG_DST')
-text = p.read_text(encoding='utf-8')
-text = text.replace('url: ""', f'url: "{SUB_URL}"', 1)
-p.write_text(text, encoding='utf-8')
+p = Path("$CONFIG_DST")
+sub_url = "$SUB_URL"
+text = p.read_text(encoding="utf-8")
+text = text.replace('url: ""', f'url: "{sub_url}"', 1)
+p.write_text(text, encoding="utf-8")
 PY
 fi
 
